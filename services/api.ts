@@ -31,8 +31,8 @@ export const fetchShelvesInPicklist = async (picklistCode: string) => {
 //   const shelf = picklist?.shelfItems.find((shelf:any) => shelf.id === shelfId);
 //   return shelf?.skuInputProducts || [];
 // };
-export const fetchSKUItemsFromShelf = async (picklistId:any,shelfId: string) => {
+export const fetchSKUItemsFromShelf = async (picklistId: any, shelfId: string) => {
   const shelfItems = await fetchShelvesInPicklist(picklistId);
-  const skuItems = shelfItems.filter((item:any)=> item.shelfCode === shelfId);
-  return skuItems;
+  const matchingShelf = shelfItems.find((item: any) => item.shelfCode === shelfId);
+  return matchingShelf?.skuInputProducts ?? [];
 };

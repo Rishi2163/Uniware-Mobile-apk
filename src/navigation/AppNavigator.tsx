@@ -18,10 +18,10 @@ import { SKUInputScreen } from '../screens/SKUInputScreen';
 export type RootStackParamList = {
   PickingLanding: undefined;
   B2BPacking: undefined;
-  PicklistDetail: { id: string };
-  ToteScanner: { id: string };
+  PicklistDetail: { picklistCode: string };
+  ToteScanner: { id:string};
   ShelfDetail: { id: string };
-  SKUScanner: { toteId: string };
+  SKUScanner: { id:string ,shelfId:string };
   ShelfSelection: { id: string };
   SKUInput: { id: string; shelfCode: string };
 };
@@ -76,7 +76,7 @@ export const AppNavigator = () => {
           name="PicklistDetail" 
           component={PicklistDetailScreen}
           options={({ route }) => ({
-            title: `Picklist ${route.params.id}`,
+            title: `Picklist ${route.params.picklistCode}`,
           })}
         />
         <Stack.Screen 

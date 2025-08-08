@@ -16,43 +16,46 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { useBarcodeMode } from '../contexts/BarcodeModeContext';
+import { useShelves } from '../hooks/useShelves';
+import { Shelf } from '../../shared/schema';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'PicklistDetail'>;
 type RouteProps = RouteProp<RootStackParamList, 'PicklistDetail'>;
 
-interface ShelfSection {
-  id: string;
-  code: string;
-  level: number;
-  items: number;
-}
-
 // Mock shelf data
-const mockShelves: ShelfSection[] = [
-  { id: '1', code: 'A1-001', level: 1, items: 3 },
-  { id: '2', code: 'A1-002', level: 1, items: 2 },
-  { id: '3', code: 'B2-001', level: 2, items: 4 },
-  { id: '4', code: 'B2-002', level: 2, items: 1 },
-  { id: '5', code: 'C3-001', level: 3, items: 2 },
-];
+// const mockShelves: ShelfSection[] = [
+//   { id: '1', code: 'A1-001', level: 1, items: 3 },
+//   { id: '2', code: 'A1-002', level: 1, items: 2 },
+//   { id: '3', code: 'B2-001', level: 2, items: 4 },
+//   { id: '4', code: 'B2-002', level: 2, items: 1 },
+//   { id: '5', code: 'C3-001', level: 3, items: 2 },
+// ];
+
 
 export const PicklistDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
+  const { picklistCode } = route.params;
   const { barcodeMode } = useBarcodeMode();
   const [showSectionDialog, setShowSectionDialog] = useState(false);
-  const [sortAZ, setSortAZ] = useState(true);
-  const [shelves, setShelves] = useState(mockShelves);
+  const { data: shelves = [], isLoading, isError } = useShelves(picklistCode);
+const [sortAZ, setSortAZ] = useState(true);
 
-  const { id } = route.params;
+const sortedShelves = React.useMemo(() => {
+  return [...shelves].sort((a, b) =>
+    sortAZ
+      ? a.shelfCode.localeCompare(b.shelfCode)
+      : b.shelfCode.localeCompare(a.shelfCode)
+  );
+}, [shelves, sortAZ]);
 
   const handleStartPicking = () => {
     if (barcodeMode) {
       // Go to tote scanner for barcode mode
-      navigation.navigate('ToteScanner', { id });
+      navigation.navigate('ToteScanner', { id:picklistCode});
     } else {
       // Go to shelf selection for input mode
-      navigation.navigate('ShelfSelection', { id });
+      navigation.navigate('ShelfSelection', { id: picklistCode });
     }
   };
 
@@ -67,21 +70,15 @@ export const PicklistDetailScreen: React.FC = () => {
 
   const toggleSort = () => {
     setSortAZ(!sortAZ);
-    const sorted = [...shelves].sort((a, b) => {
-      return sortAZ 
-        ? b.code.localeCompare(a.code)
-        : a.code.localeCompare(b.code);
-    });
-    setShelves(sorted);
   };
 
-  const renderShelfItem = ({ item }: { item: ShelfSection }) => (
+  const renderShelfItem = ({ item }: { item: Shelf }) => (
     <View style={styles.shelfCard}>
       <View style={styles.shelfHeader}>
-        <Text style={styles.shelfCode}>{item.code}</Text>
-        <Text style={styles.shelfLevel}>Level {item.level}</Text>
+        <Text style={styles.shelfCode}>{item.shelfCode}</Text>
       </View>
-      <Text style={styles.shelfItems}>{item.items} items</Text>
+      <View ><Text style={styles.pendingQty}>pendingQty: {item.pendingQty}</Text></View>
+      {/* <Text style={styles.shelfItems}>{item.items} items</Text> */}
     </View>
   );
 
@@ -94,13 +91,13 @@ export const PicklistDetailScreen: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text style={styles.backButton}>← Back</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Picklist {id}</Text>
+        <Text style={styles.title}>Picklist {picklistCode}</Text>
         <View style={styles.placeholder} />
       </View>
 
       {/* Barcode Info */}
       <View style={styles.barcodeSection}>
-        <Text style={styles.barcodeLabel}>Barcode: {id}</Text>
+        <Text style={styles.barcodeLabel}>Barcode: {picklistCode}</Text>
         <Text style={styles.modeLabel}>
           Mode: {barcodeMode ? 'Scanner' : 'Manual Input'}
         </Text>
@@ -127,7 +124,7 @@ export const PicklistDetailScreen: React.FC = () => {
 
       {/* Shelves List */}
       <FlatList
-        data={shelves}
+        data={sortedShelves}
         renderItem={renderShelfItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContainer}
@@ -292,6 +289,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#1f2937',
+  },
+  pendingQty:{
+    fontSize:10,
+    fontWeight:'400'
   },
   shelfLevel: {
     fontSize: 14,

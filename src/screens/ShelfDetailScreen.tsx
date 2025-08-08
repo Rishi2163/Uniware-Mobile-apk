@@ -14,6 +14,8 @@ import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraCapture } from '../components/CameraCapture';
+import { useShelves } from '../hooks/useShelves';
+import { Shelf } from '../../shared/schema';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'ShelfDetail'>;
 type RouteProps = RouteProp<RootStackParamList, 'ShelfDetail'>;
@@ -27,33 +29,45 @@ interface ShelfItem {
 
 const screenHeight = Dimensions.get('window').height;
 
-const mockShelfItems: ShelfItem[] = [
-  { id: '1', name: 'Nike Air Max 90', quantity: 2, location: 'A1-001' },
-  { id: '2', name: 'Adidas Ultraboost', quantity: 1, location: 'A1-002' },
-  { id: '3', name: 'Puma RS-X', quantity: 3, location: 'A1-003' },
-];
+
+// const mockShelfItems: ShelfItem[] = [
+//   { id: '1', name: 'Nike Air Max 90', quantity: 2, location: 'A1-001' },
+//   { id: '2', name: 'Adidas Ultraboost', quantity: 1, location: 'A1-002' },
+//   { id: '3', name: 'Puma RS-X', quantity: 3, location: 'A1-003' },
+// ];
+
+
 
 export const ShelfDetailScreen: React.FC = () => {
-  const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
+  const { id } = route.params;
+
+  const { data: shelves = [], isLoading, isError } = useShelves(id);
+  const navigation = useNavigation<NavigationProp>();
+  
   const insets = useSafeAreaInsets();
   const [scannedData, setScannedData] = React.useState<string | null>(null);
   const [capturedPhoto, setCapturedPhoto] = React.useState<string | null>(null);
 
-  const { id } = route.params;
-
-  const handleContinueToSKU = () => {
-    navigation.navigate('SKUScanner', { toteId: id });
+  const handleContinueToSKU = (shelfId:string) => {
+    navigation.navigate('SKUScanner', { id:id,shelfId:shelfId });
   };
 
-  const renderShelfItem = ({ item }: { item: ShelfItem }) => (
+  const mockShelfItems = React.useMemo(()=>{
+  return [...shelves]
+},[shelves])
+
+  const renderShelfItem = ({ item }: { item: Shelf }) => (
+  <TouchableOpacity onPressIn={() => handleContinueToSKU(item.shelfCode)}>
     <View style={styles.itemCard}>
+
       <View style={styles.itemHeader}>
-        <Text style={styles.itemName}>{item.name}</Text>
-        <Text style={styles.itemLocation}>{item.location}</Text>
+        <Text style={styles.itemName}>{item.shelfCode}</Text>
       </View>
-      <Text style={styles.itemQuantity}>Quantity: {item.quantity}</Text>
+      <Text style={styles.itemQuantity}>Quantity: {item.pendingQty}</Text>
+
     </View>
+  </TouchableOpacity>
   );
 
     const handleBarcodeScanned = (data: string) => {
@@ -105,6 +119,7 @@ export const ShelfDetailScreen: React.FC = () => {
       {/* Shelf Info */}
       <View style={styles.shelfInfo}>
         <Text style={styles.shelfBarcode}>Barcode: {id}</Text>
+        <Text style={styles.shelfBarcode}>PickList: {id}</Text>
         <Text style={styles.shelfLocation}>Shelf Location: A1</Text>
         <Text style={styles.itemCount}>{mockShelfItems.length} items to pick</Text>
       </View>
@@ -119,18 +134,6 @@ export const ShelfDetailScreen: React.FC = () => {
           contentContainerStyle={styles.listContainer}
           showsVerticalScrollIndicator={false}
         />
-      </View>
-
-      {/* Continue Button */}
-      <View style={styles.bottomSection}>
-        <TouchableOpacity
-          style={styles.continueButton}
-          onPress={handleContinueToSKU}
-        >
-          <Text style={styles.continueButtonText}>
-            Continue to SKU Scanner
-          </Text>
-        </TouchableOpacity>
       </View>
     </View>
   );

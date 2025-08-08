@@ -35,7 +35,7 @@ export const ToteScannerScreen: React.FC = () => {
         { text: 'Scan Again', style: 'cancel' },
         { 
           text: 'Continue', 
-          onPress: () => navigation.navigate('ShelfDetail', { id: data })
+          onPress: () => navigation.navigate('ShelfDetail', { id: id})
         }
       ]
     );

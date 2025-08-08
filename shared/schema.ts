@@ -20,38 +20,41 @@ export type User = z.infer<typeof userSchema>;
 // Picklist data structure from the web app
 export interface Picklist {
   id: string;
-  orderNumber: string;
-  customerName: string;
-  numberOfItems: number;
-  priority: 'Low' | 'Medium' | 'High' | 'Urgent';
-  paymentMethod: string;
+  picklistCode: string;
+  pendingQuantity: number;
+  pendingSection: number;
   channel: string;
-  shelfCode?: string;
+  customer: string;
+  sku: string;
+  fulfillmentTAT: string;
+  order: string;
+  paymentMethod: string;
+  shelfItems: Shelf[];
 }
 
-// SKU/Product data structure
+export interface Shelf {
+  code: any;
+  id: string;
+  shelfCode: string;
+  skuCount: number;
+  pendingQty: number;
+  skuInputProducts: SKUItem[];
+}
+
 export interface SKUItem {
+  isPicking: { backgroundColor: string; borderColor: string; };
   id: string;
   name: string;
-  brand: string;
-  color: string;
-  size: string;
+  sku: string;
   quantity: number;
-  scannedQuantity: number;
-  batchNumber: string;
-  expiryDate: string;
-  cost: number;
-  shelfLocation: string;
+  pickedQuantity: number;
+  vendor: string;
+  status: string;
+  mrp: number;
+  mfgDate: string;
+  color: string;
 }
 
-// Shelf data structure
-export interface Shelf {
-  id: string;
-  code: string;
-  section: string;
-  level: number;
-  items: SKUItem[];
-}
 
 // Barcode mode context type
 export interface BarcodeModeContextType {
