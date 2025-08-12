@@ -1,5 +1,5 @@
 // Manual shelf selection screen (input mode when barcode is OFF)
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,42 +9,48 @@ import {
   StatusBar,
   FlatList,
   TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/AppNavigator';
+import { useQuery } from '@tanstack/react-query';
+import { fetchShelvesInPicklist } from '../../services/api';
+import { Shelf } from '../../shared/schema';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'ShelfSelection'>;
 type RouteProps = RouteProp<RootStackParamList, 'ShelfSelection'>;
 
-interface ShelfOption {
-  id: string;
-  code: string;
-  description: string;
-  items: number;
-}
-
-const mockShelves: ShelfOption[] = [
-  { id: '1', code: 'A1-001', description: 'Athletic Shoes - Level 1', items: 3 },
-  { id: '2', code: 'A1-002', description: 'Athletic Shoes - Level 1', items: 2 },
-  { id: '3', code: 'B2-001', description: 'Casual Wear - Level 2', items: 4 },
-  { id: '4', code: 'B2-002', description: 'Casual Wear - Level 2', items: 1 },
-  { id: '5', code: 'C3-001', description: 'Accessories - Level 3', items: 2 },
-];
-
 export const ShelfSelectionScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
+
   const [selectedShelf, setSelectedShelf] = useState<string | null>(null);
   const [searchText, setSearchText] = useState('');
 
-  const { id } = route.params;
+  // Get picklistId (or id) from route params
+  const { id: picklistId } = route.params;
 
-  const filteredShelves = mockShelves.filter(shelf =>
-    shelf.code.toLowerCase().includes(searchText.toLowerCase()) ||
-    shelf.description.toLowerCase().includes(searchText.toLowerCase())
-  );
+  // Fetch shelves from API using React Query
+  const {
+    data: shelves = [],
+    isLoading,
+    isError,
+  } = useQuery<Shelf[]>({
+    queryKey: ['shelves', picklistId],
+    queryFn: () => fetchShelvesInPicklist(picklistId),
+    enabled: !!picklistId
+  });
+
+  // Filter shelves based on search text
+  const filteredShelves = useMemo(() => {
+    if (!searchText.trim()) return shelves;
+    return shelves.filter(
+      (shelf: Shelf) =>
+        shelf.shelfCode.toLowerCase().includes(searchText.toLowerCase())
+    );
+  }, [searchText, shelves]);
 
   const handleShelfSelect = (shelfCode: string) => {
     setSelectedShelf(shelfCode);
@@ -52,30 +58,48 @@ export const ShelfSelectionScreen: React.FC = () => {
 
   const handleContinue = () => {
     if (selectedShelf) {
-      navigation.navigate('SKUInput', { id, shelfCode: selectedShelf });
+      navigation.navigate('SKUInput', { id: picklistId, shelfCode: selectedShelf });
     }
   };
 
-  const renderShelfItem = ({ item }: { item: ShelfOption }) => (
-    <TouchableOpacity 
+  const renderShelfItem = ({ item }: { item: Shelf }) => (
+    <TouchableOpacity
       style={[
         styles.shelfCard,
-        selectedShelf === item.code && styles.selectedShelfCard
+        selectedShelf === item.shelfCode && styles.selectedShelfCard,
       ]}
-      onPress={() => handleShelfSelect(item.code)}
+      onPress={() => handleShelfSelect(item.shelfCode)}
     >
       <View style={styles.shelfHeader}>
-        <Text style={styles.shelfCode}>{item.code}</Text>
-        <Text style={styles.itemCount}>{item.items} items</Text>
+        <Text style={styles.shelfCode}>{item.shelfCode}</Text>
+        <Text style={styles.itemCount}>{item.skuCount} SKUs</Text>
       </View>
-      <Text style={styles.shelfDescription}>{item.description}</Text>
+      <Text style={styles.shelfDescription}>Pending: {item.pendingQty} items</Text>
     </TouchableOpacity>
   );
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#2563eb" />
+      </SafeAreaView>
+    );
+  }
+
+  if (isError) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <Text style={{ color: 'red', fontSize: 16 }}>
+          Failed to load shelves.
+        </Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -113,18 +137,17 @@ export const ShelfSelectionScreen: React.FC = () => {
 
       {/* Continue Button */}
       <View style={styles.bottomSection}>
-        <TouchableOpacity 
-          style={[
-            styles.continueButton,
-            !selectedShelf && styles.disabledButton
-          ]}
+        <TouchableOpacity
+          style={[styles.continueButton, !selectedShelf && styles.disabledButton]}
           onPress={handleContinue}
           disabled={!selectedShelf}
         >
-          <Text style={[
-            styles.continueButtonText,
-            !selectedShelf && styles.disabledButtonText
-          ]}>
+          <Text
+            style={[
+              styles.continueButtonText,
+              !selectedShelf && styles.disabledButtonText,
+            ]}
+          >
             Continue to SKU Input
           </Text>
         </TouchableOpacity>
@@ -137,6 +160,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   header: {
     backgroundColor: '#ffffff',

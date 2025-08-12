@@ -1,5 +1,5 @@
 // Manual SKU input screen (input mode when barcode is OFF)
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,54 +9,50 @@ import {
   StatusBar,
   FlatList,
   TextInput,
+  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/AppNavigator';
+import { useQuery } from '@tanstack/react-query';
+import { fetchSKUItemsFromShelf } from '../../services/api';
 import { SKUItem } from '../../shared/schema';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SKUInput'>;
 type RouteProps = RouteProp<RootStackParamList, 'SKUInput'>;
 
-const mockSKUItems: SKUItem[] = [
-  {
-    id: 'NK001',
-    name: 'Nike Air Max 90',
-    brand: 'Nike',
-    color: 'White/Black',
-    size: '10',
-    quantity: 2,
-    scannedQuantity: 0,
-    batchNumber: 'NK-2024-001',
-    expiryDate: '2025-12-31',
-    cost: 129.99,
-    shelfLocation: 'A1-001'
-  },
-  {
-    id: 'AD002',
-    name: 'Adidas Ultraboost 22',
-    brand: 'Adidas',
-    color: 'Core Black',
-    size: '9',
-    quantity: 1,
-    scannedQuantity: 0,
-    batchNumber: 'AD-2024-002',
-    expiryDate: '2025-11-30',
-    cost: 189.99,
-    shelfLocation: 'A1-002'
-  }
-];
-
 export const SKUInputScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
-  const [items, setItems] = useState(mockSKUItems);
+  
   const [skuInput, setSkuInput] = useState('');
   const [quantityInput, setQuantityInput] = useState('');
+  const [searchText, setSearchText] = useState('');
 
-  const { id, shelfCode } = route.params;
+  // Get picklistId and shelfCode from route params
+  const { id: picklistId, shelfCode } = route.params;
+
+  // Fetch SKU items from API using React Query
+  const {
+    data: skuItems = [],
+    isLoading,
+    isError,
+  } = useQuery<SKUItem[]>({
+    queryKey: ['skuItems', picklistId, shelfCode],
+    queryFn: () => fetchSKUItemsFromShelf(picklistId, shelfCode),
+    enabled: !!picklistId && !!shelfCode
+  });
+
+  // Filter SKU items based on search text
+  const filteredSKUItems = useMemo(() => {
+    if (!searchText.trim()) return skuItems;
+    return skuItems.filter((item: SKUItem) =>
+      item.sku.toLowerCase().includes(searchText.toLowerCase()) ||
+      item.name.toLowerCase().includes(searchText.toLowerCase())
+    );
+  }, [searchText, skuItems]);
 
   const handleSKUInput = () => {
     if (!skuInput.trim()) {
@@ -65,64 +61,44 @@ export const SKUInputScreen: React.FC = () => {
     }
 
     const quantity = parseInt(quantityInput) || 1;
-    const foundItem = items.find(item => 
-      item.id.toLowerCase() === skuInput.toLowerCase()
+    const foundItem = skuItems.find(item => 
+      item.sku.toLowerCase() === skuInput.toLowerCase()
     );
 
     if (foundItem) {
-      const updatedItems = items.map(item => {
-        if (item.id === foundItem.id) {
-          const newScannedQuantity = Math.min(
-            item.quantity, 
-            item.scannedQuantity + quantity
-          );
-          return { ...item, scannedQuantity: newScannedQuantity };
-        }
-        return item;
-      });
-      
-      setItems(updatedItems);
+      // In a real app, you would update the API here
+      Alert.alert('Success', `Added ${quantity} of ${foundItem.name}`);
       setSkuInput('');
       setQuantityInput('');
-      
-      Alert.alert('Success', `Added ${quantity} of ${foundItem.name}`);
     } else {
       Alert.alert('Error', 'SKU not found in this shelf');
     }
   };
 
   const handleItemPress = (item: SKUItem) => {
-    if (item.scannedQuantity > 0) {
-      // Remove one unit
-      const updatedItems = items.map(i => {
-        if (i.id === item.id) {
-          return { ...i, scannedQuantity: Math.max(0, i.scannedQuantity - 1) };
-        }
-        return i;
-      });
-      setItems(updatedItems);
-    }
+    // In a real app, you would update the picked quantity here
+    Alert.alert('Item Selected', `Selected ${item.name} (${item.sku})`);
   };
 
   const handleComplete = () => {
-    const allCompleted = items.every(item => item.scannedQuantity >= item.quantity);
+    const allCompleted = skuItems.every(item => item.pickedQuantity >= item.quantity);
     
     if (allCompleted) {
       Alert.alert(
         'Picking Complete',
         'All items have been picked!',
-        [{ text: 'OK', onPress: () => navigation.navigate('PicklistDetail', { id }) }]
+        [{ text: 'OK', onPress: () => navigation.navigate('PicklistDetail', { picklistCode: picklistId }) }]
       );
     } else {
       Alert.alert('Warning', 'Not all items have been picked. Continue anyway?', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Continue', onPress: () => navigation.navigate('PicklistDetail', { id }) }
+        { text: 'Continue', onPress: () => navigation.navigate('PicklistDetail', { picklistCode: picklistId }) }
       ]);
     }
   };
 
   const renderSKUItem = ({ item }: { item: SKUItem }) => {
-    const isCompleted = item.scannedQuantity >= item.quantity;
+    const isCompleted = item.pickedQuantity >= item.quantity;
     
     return (
       <TouchableOpacity 
@@ -131,10 +107,10 @@ export const SKUInputScreen: React.FC = () => {
       >
         <View style={styles.skuHeader}>
           <View style={styles.skuInfo}>
-            <Text style={styles.skuCode}>{item.id}</Text>
+            <Text style={styles.skuCode}>{item.sku}</Text>
             <Text style={styles.skuName}>{item.name}</Text>
             <Text style={styles.skuDetails}>
-              {item.brand} • {item.color} • Size {item.size}
+              {item.vendor} • {item.color} • ₹{item.mrp}
             </Text>
           </View>
           
@@ -143,13 +119,30 @@ export const SKUInputScreen: React.FC = () => {
               styles.quantityText,
               isCompleted && styles.completedText
             ]}>
-              {item.scannedQuantity}/{item.quantity}
+              {item.pickedQuantity}/{item.quantity}
             </Text>
           </View>
         </View>
       </TouchableOpacity>
     );
   };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#2563eb" />
+        <Text style={styles.loadingText}>Loading SKU items...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (isError) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <Text style={styles.errorText}>Failed to load SKU items.</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -168,6 +161,16 @@ export const SKUInputScreen: React.FC = () => {
       <View style={styles.shelfInfo}>
         <Text style={styles.shelfLabel}>Shelf: {shelfCode}</Text>
         <Text style={styles.modeLabel}>Manual Input Mode</Text>
+      </View>
+
+      {/* Search */}
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search SKU or product name..."
+          value={searchText}
+          onChangeText={setSearchText}
+        />
       </View>
 
       {/* Input Section */}
@@ -200,11 +203,11 @@ export const SKUInputScreen: React.FC = () => {
       {/* Items List */}
       <View style={styles.listSection}>
         <Text style={styles.sectionTitle}>
-          Items in {shelfCode} ({items.length} total)
+          Items in {shelfCode} ({filteredSKUItems.length} total)
         </Text>
         
         <FlatList
-          data={items}
+          data={filteredSKUItems}
           renderItem={renderSKUItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
@@ -231,6 +234,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#6b7280',
+  },
+  errorText: {
+    color: 'red',
+    fontSize: 16,
   },
   header: {
     backgroundColor: '#ffffff',
@@ -271,6 +288,18 @@ const styles = StyleSheet.create({
   modeLabel: {
     fontSize: 14,
     color: '#6b7280',
+  },
+  searchContainer: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+  searchInput: {
+    backgroundColor: '#f3f4f6',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    fontSize: 16,
   },
   inputSection: {
     backgroundColor: '#ffffff',
