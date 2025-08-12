@@ -1,7 +1,7 @@
 // src/services/api.ts
 import axios from "axios";
 
-const apiUrl = "https://dummyjson.com/c/1e96-9cba-4ca2-b9d7"; // your mock data URL
+const apiUrl = "https://gist.githubusercontent.com/Rishi2163/a0f88df1f6b44a2faddb124b9556ef8a/raw/8385f2c5e7b186e381611b918a93601733366b4d/gistfile1.txt"; // your mock data URL
 
 export const fetchAllPicklists = async () => {
   const response = await axios.get(apiUrl, {

@@ -164,7 +164,7 @@ export const B2BPackingScreen: React.FC = () => {
         <Text style={styles.title}>B2B Packing</Text>
 
         {/* Barcode Toggle */}
-        <View style={styles.toggleContainer}>
+        {/* <View style={styles.toggleContainer}>
           <Text style={styles.toggleLabel}>Barcode</Text>
           <Switch
             value={barcodeMode}
@@ -172,7 +172,7 @@ export const B2BPackingScreen: React.FC = () => {
             trackColor={{ false: '#e5e7eb', true: '#2563eb' }}
             thumbColor={barcodeMode ? '#ffffff' : '#f3f4f6'}
           />
-        </View>
+        </View> */}
       </View>
 
       {/* Controls */}

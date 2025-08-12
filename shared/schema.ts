@@ -33,6 +33,7 @@ export interface Picklist {
 }
 
 export interface Shelf {
+  status: string;
   code: any;
   id: string;
   shelfCode: string;
