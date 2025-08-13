@@ -3,10 +3,12 @@ import { QueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 
 // Configure axios for API calls to the web server
-// Use Replit's external URL for mobile access
-const API_BASE_URL = process.env.NODE_ENV === 'development' 
-  ? 'https://' + (process.env.REPL_SLUG || 'your-repl-name') + '.' + (process.env.REPL_OWNER || 'username') + '.replit.dev'
-  : 'http://localhost:5000';
+// Prefer explicit Expo env var when provided, otherwise fall back to sensible defaults
+const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_BASE_URL ||
+  (process.env.NODE_ENV === 'development'
+    ? 'http://localhost:5000'
+    : 'http://localhost:5000');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

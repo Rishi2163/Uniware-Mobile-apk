@@ -1,5 +1,5 @@
 // Tote scanner screen for scanning tote/container barcodes
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   StatusBar,
   Alert,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/AppNavigator';
@@ -23,6 +23,16 @@ export const ToteScannerScreen: React.FC = () => {
   const route = useRoute<RouteProps>();
   const [scannedData, setScannedData] = useState<string | null>(null);
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [isFocused, setIsFocused] = useState(true);
+
+useFocusEffect(
+  useCallback(() => {
+    setIsFocused(true); // when screen comes into focus
+    return () => {
+      setIsFocused(false); // when screen is unfocused
+    };
+  }, [])
+);
 
   const { id } = route.params;
 
@@ -35,7 +45,14 @@ export const ToteScannerScreen: React.FC = () => {
         { text: 'Scan Again', style: 'cancel' },
         { 
           text: 'Continue', 
-          onPress: () => navigation.navigate('ShelfDetail', { id: id})
+          onPress: () => {
+            
+            
+            navigation.navigate('ShelfDetail', { id: id});
+            setCapturedPhoto(null); 
+
+        },
+        
         }
       ]
     );

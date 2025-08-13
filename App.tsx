@@ -5,10 +5,11 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Provider } from 'react-redux';
 
-// Import our navigation and providers
+// Import our navigation and store
 import { AppNavigator } from './src/navigation/AppNavigator';
-import { BarcodeModeProvider } from './src/contexts/BarcodeModeContext';
+import { store } from './src/store'; // adjust path if your store is in store/index.ts
 import { queryClient } from './src/lib/queryClient';
 
 export default function App() {
@@ -16,10 +17,10 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <BarcodeModeProvider>
+          <Provider store={store}>
             <StatusBar style="auto" />
             <AppNavigator />
-          </BarcodeModeProvider>
+          </Provider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
